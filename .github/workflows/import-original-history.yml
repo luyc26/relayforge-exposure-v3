@@ -1,0 +1,32 @@
+name: Import original autonomous factory history
+
+on:
+  push:
+    branches: [main]
+    paths: [relayforge-v3-history.bundle]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-original-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out current public history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify and fetch original history
+        run: |
+          echo "3562fba2e1066dd6f6621a3d6e2b109de9e3a7748c36d2ef88b7e70263adb027  relayforge-v3-history.bundle" | sha256sum -c -
+          git fetch ./relayforge-v3-history.bundle accepted-final
+
+      - name: Merge original commits without rewriting them
+        run: |
+          git config user.name "luyc26"
+          git config user.email "luyc26@mails.tsinghua.edu.cn"
+          git merge --no-ff --allow-unrelated-histories FETCH_HEAD -m "Merge accepted autonomous factory history"
+          git push origin HEAD:main
