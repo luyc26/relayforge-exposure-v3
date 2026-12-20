@@ -318,35 +318,6 @@ async def freeze_deployment(request: Request) -> Response:
                        _idempotency_key(request))
 
 
-@app.post("/snoozes")
-async def create_snooze(request: Request) -> Response:
-    """team (own) or ops: snozzle an advisory on a deployment until a day.
-
-    Body: {deployment_id, advisory_id, until, day}
-    Idempotency-Key header.
-    Unknown/other-team deployment => 404.
-    Advisory not exposed on that deployment => 409 not_exposed.
-    """
-    body = await _body(request)
-    idem_key = _idempotency_key(request)
-    return await _call(service.create_snooze, _bearer(request), body, idem_key)
-
-
-@app.post("/acknowledgements")
-async def create_acknowledgement(request: Request) -> Response:
-    """team (own) or ops: acknowledge an advisory on a deployment.
-
-    Body: {deployment_id, advisory_id, reason, day}
-    Idempotency-Key header.
-    Unknown/other-team deployment => 404.
-    Advisory not exposed on that deployment => 409 not_exposed.
-    Duplicate deployment+advisory => 409 already_acknowledged.
-    """
-    body = await _body(request)
-    idem_key = _idempotency_key(request)
-    return await _call(service.create_acknowledgement, _bearer(request), body, idem_key)
-
-
 @app.get("/dashboard")
 async def dashboard() -> Response:
     """The operations dashboard: server-rendered HTML, no token."""
