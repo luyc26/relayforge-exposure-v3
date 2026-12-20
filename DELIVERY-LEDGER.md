@@ -23,12 +23,12 @@
 
 ## Stage 3 (exposure)
 - Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md` (+ stage-1/2). Only Stage 3 open.
-- Status: IN PROGRESS (blocked on clean spec-authoritative SE commit)
+- Status: IN PROGRESS (BLOCKED - wrong-scope features committed)
 - Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-3` (read-only reference); pycache/data removed.
-- Correction: earlier DM handoff parts were WRONG (invented snoozes/acknowledgements) — superseded by corrected handoff in room. Authoritative spec is stage-3.md only (requires/via/plan rule 3-4/as_of/stage-2 import).
-- PE commit: 46bbb5293642c8711c86dd0242a55299174ca0ea (main.py wiring, Dockerfile/RUN.md/.dockerignore/requirements, PE tests/smokes). PE reported local validation but final integrated evidence pending SE core.
-- SE: untracked core files present but contain wrong-scope snooze/acknowledgement code; must be cleaned to spec-only before commit. QE off-scope implementation message ignored.
-- Current revision: 46bbb52 (+ dirty untracked SE files)
-- Checks: pending integrated verification
+- Correction: earlier DM handoff parts were WRONG (invented snoozes/acknowledgements) — superseded. Authoritative spec is stage-3.md only (requires/via/plan rule 3-4/as_of/stage-2 import + as_of floor).
+- PE commit: 46bbb5293642c8711c86dd0242a55299174ca0ea (as_of wiring + preserved dashboard/packaging/smokes).
+- SE commit: 8c9367b372d3a5b7a3cea8eda0be61076df80436 includes required stage-3 core BUT also wrong-scope snooze/acknowledgement/exception/acknowledged behavior; must be removed.
+- Current revision: 8c9367b (NOT reviewable; wrong scope present)
+- Checks: prior SE/PE runs not acceptable for acceptance until wrong-scope removed and rerun.
 - Quality verdict: PENDING
 - Frozen: NO
