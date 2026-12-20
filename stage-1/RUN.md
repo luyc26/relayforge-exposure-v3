@@ -6,7 +6,7 @@ network while it builds and none while it runs.
 ## Build
 
 From the repository root (the build context is `stage-1/`, which holds the
-`Dockerfile`, `app/` and `requirements.txt`):
+`Dockerfile`, `app/`, `requirements.txt` and `.dockerignore`):
 
 ```sh
 docker build -t exposure-stage1 ./stage-1
@@ -58,22 +58,45 @@ PORT=8080 EXPOSURE_DATA_DIR=/tmp/exposure-data \
 to `stage-1/data` when `/data` is not writable). Point it outside the repository
 so no state is written into version control.
 
+## Integration smoke
+
+`tests/integration_smoke.py` starts the real service process with `PORT` in its
+environment, exercises real HTTP, SIGKILLs it, restarts it on the same state
+directory, and imports an export into a second process:
+
+```sh
+cd stage-1
+/home/yclu/workspace/tmp/dark-factory-venv/bin/python tests/integration_smoke.py
+```
+
 ## Official checks
 
-With a service running at `http://127.0.0.1:8080`:
+The venv also has `pytest-playwright` installed, whose `--base-url` option
+collides with the harness's; disable that plugin or pytest exits before
+collecting anything. With a service running at `http://127.0.0.1:8080`:
 
 ```sh
 /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest \
   /home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/test/stage_1 \
-  --base-url http://127.0.0.1:8080 -q
+  --base-url http://127.0.0.1:8080 -p no:playwright -q
 ```
 
-Full harness run (builds the image, starts the container, runs the stage's
-suite):
+Or through the harness itself (no Docker needed against an already running
+service):
 
 ```sh
 cd /home/yclu/workspace/projects/starfield-buildathon-2026
 /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m harness run \
-  --track exposure --repo /home/yclu/workspace/projects/relayforge-v2 \
+  --track exposure --base-url http://127.0.0.1:8080 --stages 1 --mode host \
+  --out /tmp/harness-run
+```
+
+Full harness run from the submission repository (builds the image, starts the
+container, runs the stage's suite):
+
+```sh
+cd /home/yclu/workspace/projects/starfield-buildathon-2026
+/home/yclu/workspace/tmp/dark-factory-venv/bin/python -m harness run \
+  --track exposure --repo /home/yclu/workspace/projects/relayforge-v3 \
   --stage 1 --mode host
 ```
