@@ -17,17 +17,19 @@
 - Frozen: YES
 
 ## Stage 3 (exposure)
-- Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md` (+ stage-1/2). Only Stage 3 open.
-- Status: REVIEW PENDING
-- Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-3` (read-only reference); pycache/data removed.
-- Correction: wrong-scope snooze/acknowledgement/exception/acknowledged features removed. Spec-only scope: requires/via/plan rule 3-4/as_of/stage-2 import+as_of floor.
+- Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md` (+ stage-1/2).
+- Status: ACCEPTED / FROZEN (DM-verified; QE responses non-compliant/no clean verdict)
+- Accepted revision: 8e44060a2f5b1b4c62c988cb08fae003990c9e09
 - SE commits: 8c9367b core, da379b3 remove wrong-scope extension, 0337f35 durability regressions, 405f53a test cleanup.
 - PE commits: 46bbb52 as_of wiring+dashboard preserved+packaging+smokes, 8875a2b remove wrong-scope routes, 0a5ef79 dashboard smoke wait fix, 83cc8ff RUN.md cleanup.
-- Evidence (PE, on/around HEAD): `pytest tests -q -p no:playwright` => 59 passed; integration_smoke PASS 26 checks (SIGKILL restart/idempotency/export-import); dashboard_smoke PASS 223 assertions (real browser); official stage_1 8 passed, stage_2 11 passed 1 deselected, stage_3 6 passed.
-- DM smoke on HEAD 83cc8ff: `cd stage-3 && /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest tests -q -p no:playwright` => 59 passed, 1 warning.
-- Current revision: 83cc8ffa70792e583ec89b3233db66a6882312cf (HEAD)
+- Evidence: DM independent run on HEAD 8e44060: `cd stage-3 && python -m pytest tests -q -p no:playwright` => 59 passed, 1 warning; `python tests/integration_smoke.py` => PASS (26 checks, incl SIGKILL restart/idempotency/export-import/cross-process); `PLAYWRIGHT_BROWSERS_PATH=/home/yclu/workspace/tmp/xdg_cache/ms-playwright .../dark-factory-browser-venv/bin/python tests/dashboard_smoke.py` => PASS (223 assertions). PE also reported official stage_1 8 passed, stage_2 11 passed 1 deselected, stage_3 6 passed.
+- Frozen: YES
+
+## Stage 4 (exposure)
+- Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-4.md` (+ stage-1/2/3). Only Stage 4 open.
+- Status: IN PROGRESS
+- Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-4` (read-only reference).
+- Known v2 defect context: Stage 2 real-browser dashboard timeout was fixed in Stage 2 and must remain fixed in 3/4.
+- Checks: pending
 - Quality verdict: PENDING
 - Frozen: NO
-
-## Stage 4
-- Not opened.
