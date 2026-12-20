@@ -157,3 +157,35 @@ def test_export_import_round_trip(http):
     # restored state (everything else) must be identical.
     assert {k: v for k, v in again.items() if k != "seq"} == \
         {k: v for k, v in exported.items() if k != "seq"}
+
+
+def test_every_route_is_wired(http):
+    """One happy-path call per route, so no route is missing or disconnected."""
+    assert http.get("/health").status_code == 200
+    assert post(http, "/releases", "feed-token",
+                {"package": "libz", "version": "1.0.0", "day": 0}, "route-r1").status_code == 201
+    assert post(http, "/releases", "feed-token",
+                {"package": "libz", "version": "1.2.0", "day": 0}, "route-r2").status_code == 201
+    assert post(http, "/advisories", "feed-token",
+                {"advisory_id": "A1", "package": "libz",
+                 "ranges": [{"introduced": "1.0.0", "fixed": "1.2.0"}],
+                 "severity": 75, "likelihood": 100, "day": 0}, "route-a1").status_code == 201
+    assert http.get("/advisories/A1", headers=auth("ops-token")).status_code == 200
+    assert post(http, "/advisories/A1/exploited", "feed-token",
+                {"day": 0}, "route-e1").status_code == 200
+    assert post(http, "/deployments/d1/scans", "scanner-token",
+                {"day": 0, "packages": [{"package": "libz", "version": "1.0.0"}]},
+                "route-s1").status_code == 200
+    assert http.get("/deployments/d1", headers=auth("team-token")).status_code == 200
+    assert post(http, "/deployments/d1/changes", "ops-token",
+                {"day": 0, "criticality": 4}, "route-c1").status_code == 200
+    assert http.get("/exposures", headers=auth("ops-token")).status_code == 200
+    assert post(http, "/plans", "ops-token", {"day": 0, "slots": 1},
+                "route-p1").status_code == 201
+    assert http.get("/summary", headers=auth("ops-token")).status_code == 200
+    assert post(http, "/tokens", "ops-token",
+                {"token": "feed-2", "role": "feed", "day": 0}, "route-t1").status_code == 200
+    exported = http.get("/_test/export")
+    assert exported.status_code == 200
+    assert http.post("/_test/import", json=exported.json()).status_code == 204
+    assert http.post("/_test/reset", json=RESET).status_code == 204
