@@ -1,0 +1,60 @@
+{
+  "workspace": "/home/yclu/workspace/projects/relayforge-v3",
+  "sessions": 4,
+  "source": "OpenCode assistant-message records, grouped by the actual model on each message",
+  "models": {
+    "iceman-free": {
+      "input": 686408,
+      "cache_write": 0,
+      "cache_read": 31072256,
+      "output": 151149,
+      "reasoning": 102444,
+      "cost_usd": 0.0,
+      "first": "2026-12-20T14:01:58.140000Z",
+      "last": "2026-12-20T16:05:29.741000Z",
+      "sessions": 1,
+      "assistant_messages": 327
+    },
+    "nemotron-3.5-lightning-free": {
+      "input": 3965040,
+      "cache_write": 0,
+      "cache_read": 115013184,
+      "output": 198445,
+      "reasoning": 84748,
+      "cost_usd": 0.0,
+      "first": "2026-12-20T14:04:43.226000Z",
+      "last": "2026-12-20T17:04:59.340000Z",
+      "sessions": 1,
+      "assistant_messages": 807
+    },
+    "subq-savant-1.4-free": {
+      "input": 3821562,
+      "cache_write": 0,
+      "cache_read": 157981440,
+      "output": 540137,
+      "reasoning": 305530,
+      "cost_usd": 0.0,
+      "first": "2026-12-20T14:04:43.030000Z",
+      "last": "2026-12-20T15:59:10.987000Z",
+      "sessions": 2,
+      "assistant_messages": 634
+    }
+  },
+  "session_totals_match": true,
+  "session_totals": {
+    "input": 8473010,
+    "output": 889731,
+    "reasoning": 492722,
+    "cache_read": 304066880,
+    "cache_write": 0,
+    "cost_usd": 0.0
+  },
+  "message_totals": {
+    "input": 8473010,
+    "cache_write": 0,
+    "cache_read": 304066880,
+    "output": 889731,
+    "reasoning": 492722,
+    "cost_usd": 0.0
+  }
+}
