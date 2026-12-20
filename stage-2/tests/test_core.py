@@ -290,6 +290,7 @@ def test_exposures_ecosystem_filter(make_svc):
     plain = service.list_exposures("ops-token", ecosystem="plain")["exposures"]
     assert [row["advisory_id"] for row in plain] == ["A2"]
     expect(lambda: service.list_exposures("ops-token", ecosystem="debian"))
+    expect(lambda: service.list_exposures("ops-token", ecosystem=""))
 
 
 # ---- stage 1 document import ---------------------------------------------------------

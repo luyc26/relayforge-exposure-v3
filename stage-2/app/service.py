@@ -838,8 +838,6 @@ class Service:
                       limit=None, after=None) -> dict:
         with self._lock:
             caller = self._auth(token, {"team", "ops"})
-            if ecosystem == "":
-                ecosystem = None
             if ecosystem is not None and ecosystem not in V.ECOSYSTEMS:
                 raise validation_failed(f"unknown ecosystem: {ecosystem!r}")
             limit_value = _parse_limit(limit)
