@@ -184,12 +184,7 @@ def test_as_of_rebuilds_open_exposures(svc):
     assert rows(4) == []
     assert rows(5) == []
     assert [(row["version"], row["opened_day"]) for row in rows(6)] == [("1.0.0", 6)]
-    # Compare exposures ignoring the new "acknowledged" field
-    exposures_a = rows(6)
-    exposures_b = svc.list_exposures("ops-token")["exposures"]
-    for a, b in zip(exposures_a, exposures_b):
-        assert {k: v for k, v in a.items() if k != "acknowledged"} == \
-               {k: v for k, v in b.items() if k != "acknowledged"}
+    assert rows(6) == svc.list_exposures("ops-token")["exposures"]
 
 
 def test_as_of_validation(svc):
@@ -459,14 +454,8 @@ def test_export_import_roundtrip(tmp_path):
     restored.import_state(document)
 
     again = restored.export_state()
-    new_keys = {"snoozes", "acknowledgements", "exposures"}
-    again_filtered = {k: v for k, v in again.items() if k not in new_keys and k != "seq"}
-    document_filtered = {k: v for k, v in document.items() if k not in new_keys and k != "seq"}
-    assert again_filtered == document_filtered
-    # Compare exposures individually, acknowledging new "acknowledged" field
-    for (a_ex, d_ex) in zip(again["exposures"], document["exposures"]):
-        assert {k: v for k, v in a_ex.items() if k != "acknowledged"} == \
-               {k: v for k, v in d_ex.items() if k != "acknowledged"}
+    assert {key: value for key, value in again.items() if key != "seq"} == {
+        key: value for key, value in document.items() if key != "seq"}
     assert restored.list_exposures("ops-token") == original.list_exposures("ops-token")
     for day in (0, 2, 3, 4):
         assert restored.list_exposures("ops-token", as_of=day) == \
