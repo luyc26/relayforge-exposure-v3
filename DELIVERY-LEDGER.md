@@ -27,11 +27,12 @@
 
 ## Stage 4 (exposure)
 - Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-4.md` (+ stage-1/2/3). Only Stage 4 open.
-- Status: IN PROGRESS
+- Status: REVIEW PENDING
 - Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-4` (read-only reference).
-- Known v2 defect context: Stage 2 real-browser dashboard timeout was fixed in Stage 2 and must remain fixed in 3/4.
-- SE commit: 2ae0de2da17b5c532523865f80bba08b3cb80925 (amend/withdraw/late-exploit, late scans, known reads, acceptances, stage-3 import floor, temporal empty-scan fix, carried-forward Stage2/3 fixes). SE evidence: `pytest tests -q -p no:playwright` => 54 passed; official stage_4 6 passed, stage_3 6, stage_1 8, stage_2 -k "not dashboard" 11 passed 1 deselected.
-- PE: pending commit/evidence (wiring/smokes/dashboard regression/SIGKILL).
-- Current revision: 2ae0de2 (+ untracked PE files)
+- Known v2 defect context: Stage 2 real-browser dashboard timeout fixed in Stage 2; must remain fixed in 3/4.
+- SE commit: 2ae0de2da17b5c532523865f80bba08b3cb80925 (amend/withdraw/late-exploit, late scans, known reads, acceptances, stage-3 import floor, temporal empty-scan fix, carried-forward Stage2/3 fixes). SE evidence: pytest 54 passed; official stage_4 6, stage_3 6, stage_1 8, stage_2 -k "not dashboard" 11+1 deselected.
+- PE commit: e34f72f30600775200b0996244edb5d7a76c14ac (dashboard fix ported, routes/wiring/contracts, integration_smoke, dashboard_smoke, packaging). PE evidence: pytest 54 passed; official stage_1 8, stage_2 11+1 deselected, stage_3 6, stage_4 6; integration_smoke PASS (incl SIGKILL restart/idempotency/export-import); dashboard_smoke PASS 223 assertions.
+- DM smoke on HEAD e34f72f: `cd stage-4 && /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest tests -q -p no:playwright` => 54 passed, 1 warning.
+- Current revision: e34f72f30600775200b0996244edb5d7a76c14ac (HEAD)
 - Quality verdict: PENDING
 - Frozen: NO
