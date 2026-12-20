@@ -282,25 +282,27 @@ def main() -> int:
                     check(f"{row} state",
                           page.locator(testid(f"{row}-state")).inner_text().strip(), state)
 
-                # The ecosystem filter, and refresh keeping it.
+                # The ecosystem filter, and refresh keeping it. Wait for the exact
+                # rows, not a count: consecutive filters can share a count and a
+                # count-only wait would read the previous page.
                 for ecosystem in ("wren", "heron", "plain"):
+                    wanted_rows = [f"exposure-{e['deployment_id']}/{e['advisory_id']}"
+                                   for e in by_ecosystem[ecosystem]["exposures"]][:50]
                     page.select_option(testid("exposures-ecosystem"), ecosystem)
                     page.wait_for_function(
-                        "count => document.querySelector(\"[data-testid='exposures']\")"
-                        ".children.length === count",
-                        arg=len(by_ecosystem[ecosystem]["exposures"]),
-                        timeout=15000)
+                        "rows => JSON.stringify(Array.from(document.querySelector("
+                        "\"[data-testid='exposures']\").children).map(child => "
+                        "child.getAttribute('data-testid'))) === JSON.stringify(rows)",
+                        arg=wanted_rows, timeout=15000)
                     filter_rows = page.evaluate(
                         "() => Array.from(document.querySelector(\"[data-testid='exposures']\")"
                         ".children).map(child => child.getAttribute('data-testid'))")
-                    check(f"{ecosystem} filter rows", filter_rows,
-                          [f"exposure-{e['deployment_id']}/{e['advisory_id']}"
-                           for e in by_ecosystem[ecosystem]["exposures"]][:50])
+                    check(f"{ecosystem} filter rows", filter_rows, wanted_rows)
                 page.click(testid("dashboard-refresh"))
                 page.wait_for_function(
                     "count => document.querySelector(\"[data-testid='exposures']\")"
                     ".children.length === count",
-                    arg=len(by_ecosystem["plain"]["exposures"]),
+                    arg=len(by_ecosystem["plain"]["exposures"][:50]),
                     timeout=15000)
                 check("refresh keeps the ecosystem filter",
                       page.eval_on_selector(testid("exposures-ecosystem"), "el => el.value"),
