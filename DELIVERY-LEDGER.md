@@ -23,10 +23,12 @@
 
 ## Stage 3 (exposure)
 - Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md` (+ stage-1/2). Only Stage 3 open.
-- Status: IN PROGRESS
+- Status: IN PROGRESS (blocked on clean spec-authoritative SE commit)
 - Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-3` (read-only reference); pycache/data removed.
-- Correction: earlier DM handoff parts were WRONG (invented snoozes/acknowledgements) — superseded by corrected handoff in room. Authoritative spec is stage-3.md only.
-- Current revision: 04904b5 (baseline copied to tree, uncommitted)
-- Checks: pending
+- Correction: earlier DM handoff parts were WRONG (invented snoozes/acknowledgements) — superseded by corrected handoff in room. Authoritative spec is stage-3.md only (requires/via/plan rule 3-4/as_of/stage-2 import).
+- PE commit: 46bbb5293642c8711c86dd0242a55299174ca0ea (main.py wiring, Dockerfile/RUN.md/.dockerignore/requirements, PE tests/smokes). PE reported local validation but final integrated evidence pending SE core.
+- SE: untracked core files present but contain wrong-scope snooze/acknowledgement code; must be cleaned to spec-only before commit. QE off-scope implementation message ignored.
+- Current revision: 46bbb52 (+ dirty untracked SE files)
+- Checks: pending integrated verification
 - Quality verdict: PENDING
 - Frozen: NO
