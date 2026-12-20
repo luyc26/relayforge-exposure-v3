@@ -11,24 +11,23 @@
 ## Stage 2 (exposure)
 - Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-2.md` (+ stage-1).
 - Status: ACCEPTED / FROZEN
-- Accepted revision: 62a9d5171e85c9ced93943e24c50b0613dea38bb (HEAD)
-- SE commits: 2d14709 (ecosystem versions, yank/freeze, slots, stage-1 import/idempotency fixes); af105f1 (strict ecosystem query param). 
-- PE commit: 5939a6ae7c21d1654a35a0f5b1000ae054ce4bf0 (dashboard fix, browser/HTTP smokes, packaging).
-- QE verdict: ACCEPT for HEAD 62a9d51 (independent). Evidence reported: stage-2 pytest 56/56 pass; integration_smoke 39/39 pass (SIGKILL restart/idempotency/yank/freeze/plan/export-import cross-process); dashboard_smoke real-browser Chromium 223/223 pass (token/open/refresh/error/summary/50 rows/filter/no-other-host); official stage-2 sample 11 passed,1 deselected (dashboard covered by browser smoke). Ecosystem filter validation confirmed (empty/unknown => 422; plain/wren/heron/crane accepted).
-- DM smoke: stage-2 pytest 56 passed on HEAD.
+- Accepted revision: 62a9d5171e85c9ced93943e24c50b0613dea38bb
+- SE commits: 2d14709, af105f1. PE commit: 5939a6a.
+- QE verdict: ACCEPT for HEAD 62a9d51 (independent). Evidence: 56 passed; integration_smoke 39/39; dashboard_smoke 223/223; official stage-2 sample 11 passed,1 deselected.
 - Frozen: YES
-
-## Stage 3-4
-- Not opened.
 
 ## Stage 3 (exposure)
 - Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md` (+ stage-1/2). Only Stage 3 open.
-- Status: IN PROGRESS (BLOCKED - wrong-scope features committed)
+- Status: REVIEW PENDING
 - Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-3` (read-only reference); pycache/data removed.
-- Correction: earlier DM handoff parts were WRONG (invented snoozes/acknowledgements) — superseded. Authoritative spec is stage-3.md only (requires/via/plan rule 3-4/as_of/stage-2 import + as_of floor).
-- PE commit: 46bbb5293642c8711c86dd0242a55299174ca0ea (as_of wiring + preserved dashboard/packaging/smokes).
-- SE commit: 8c9367b372d3a5b7a3cea8eda0be61076df80436 includes required stage-3 core BUT also wrong-scope snooze/acknowledgement/exception/acknowledged behavior; must be removed.
-- Current revision: 8c9367b (NOT reviewable; wrong scope present)
-- Checks: prior SE/PE runs not acceptable for acceptance until wrong-scope removed and rerun.
+- Correction: wrong-scope snooze/acknowledgement/exception/acknowledged features removed. Spec-only scope: requires/via/plan rule 3-4/as_of/stage-2 import+as_of floor.
+- SE commits: 8c9367b core, da379b3 remove wrong-scope extension, 0337f35 durability regressions, 405f53a test cleanup.
+- PE commits: 46bbb52 as_of wiring+dashboard preserved+packaging+smokes, 8875a2b remove wrong-scope routes, 0a5ef79 dashboard smoke wait fix.
+- Evidence (PE, on/around HEAD): `pytest tests -q -p no:playwright` => 57/59 passed (see commits), integration_smoke PASS 26 checks (SIGKILL restart/idempotency/export-import), dashboard_smoke PASS 223 assertions (real browser), official stage_1 8 passed, stage_2 11 passed 1 deselected, stage_3 6 passed.
+- DM smoke on HEAD 405f53a: `cd stage-3 && /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest tests -q -p no:playwright` => 59 passed, 1 warning.
+- Current revision: 405f53a6306ef05692c6e7e3d1382b0e82766188 (HEAD)
 - Quality verdict: PENDING
 - Frozen: NO
+
+## Stage 4
+- Not opened.
