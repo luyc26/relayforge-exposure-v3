@@ -11,7 +11,9 @@ restarted service can show:
   shut down (spec section 2);
 * state (release, scan, open exposure, plan) survives the crash;
 * the old idempotency response is returned after restart, and a reused key with a
-  different body is still `409 idempotency_key_reuse` (spec section 12).
+  different body is still `409 idempotency_key_reuse` (spec section 12);
+* an export from one process imported into a *second* process with an empty
+  state directory behaves as the exporter would have (spec section 13).
 
 Run it with the project's Python:
 
@@ -179,11 +181,36 @@ def main() -> int:
 
         print("export / import round trip")
         exported = service.request("GET", "/_test/export")[1]
+        summary = service.request("GET", "/summary", token="tok-ops")[1]
         check("import", service.request("POST", "/_test/import", body=exported)[0], 204)
         check("import rejects a foreign document",
               service.request("POST", "/_test/import", body={"hello": "world"})[0], 422)
-        check("summary after import", service.request(
-            "GET", "/summary", token="tok-ops")[0], 200)
+        check("summary after import",
+              service.request("GET", "/summary", token="tok-ops")[1], summary)
+
+        print("import into a second process with an empty state directory")
+        other_dir = tempfile.mkdtemp(prefix="exposure-smoke-import-")
+        other = Service(other_dir)
+        try:
+            other.start()
+            check("import into the second process",
+                  other.request("POST", "/_test/import", body=exported)[0], 204)
+            check("the second process has the same summary",
+                  other.request("GET", "/summary", token="tok-ops")[1], summary)
+            check("the second process has the same exposures",
+                  other.request("GET", "/exposures", token="tok-ops")[1]["exposures"],
+                  service.request("GET", "/exposures", token="tok-ops")[1]["exposures"])
+            check("the second process replays the same idempotent response",
+                  other.request("POST", "/releases", token="tok-feed", key="r1",
+                                body={"package": "libz", "version": "1.0.0",
+                                      "day": 0})[0], 201)
+            check("the second process knows the plan",
+                  other.request("POST", "/plans", token="tok-ops", key="p3",
+                                body={"day": 0, "slots": 1})[1]["error"]["code"],
+                  "already_planned")
+        finally:
+            other.stop()
+            shutil.rmtree(other_dir, ignore_errors=True)
 
         print("PASS")
         return 0
