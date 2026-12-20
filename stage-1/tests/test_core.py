@@ -609,3 +609,178 @@ def test_import_of_a_foreign_document_changes_nothing(tmp_path):
                      {**before, "format_version": 99}):
         expect(service.import_state, document)
         assert service.export_state() == before
+
+
+# ---- additional edge cases -----------------------------------------------------------
+
+def test_multiple_ranges_and_boundary_versions(make_svc):
+    service = make_svc(deployments=[{"deployment_id": "d1", "team_id": "t1",
+                                     "criticality": 1, "windows": [0]}])
+    for version in ("1.0.0", "1.5.0", "2.0.0", "3.0.0"):
+        service.release("feed-token", {"package": "libz", "version": version,
+                                       "day": 0}, "r" + version)
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A1", "package": "libz",
+                             "ranges": [{"introduced": "1.0.0", "fixed": "1.5.0"},
+                                        {"introduced": "2.0.0", "fixed": "3.0.0"}],
+                             "severity": 10, "likelihood": 0, "day": 0}, "a")
+
+    def open_now(day, version):
+        service.scan("scanner-token", "d1",
+                     {"day": day, "packages": [{"package": "libz", "version": version}]},
+                     f"s{day}")
+        return len(service.list_exposures("ops-token")["exposures"])
+
+    assert open_now(0, "1.0.0") == 1
+    assert open_now(1, "1.5.0") == 0
+    assert open_now(2, "2.0.0") == 1
+    assert open_now(3, "3.0.0") == 0
+
+
+def test_scan_closes_only_the_advisory_that_stops_holding(make_svc):
+    service = make_svc(deployments=[{"deployment_id": "d1", "team_id": "t1",
+                                     "criticality": 1, "windows": [0]}])
+    for version in ("1.0.0", "2.5.0"):
+        service.release("feed-token", {"package": "libz", "version": version,
+                                       "day": 0}, "r" + version)
+    for advisory_id, fixed in (("A1", "2.0.0"), ("A2", "3.0.0")):
+        service.create_advisory("feed-token",
+                                {"advisory_id": advisory_id, "package": "libz",
+                                 "ranges": [{"introduced": "1.0.0", "fixed": fixed}],
+                                 "severity": 95, "likelihood": 0, "day": 0},
+                                "a" + advisory_id)
+    service.scan("scanner-token", "d1",
+                 {"day": 0, "packages": [{"package": "libz", "version": "1.0.0"}]}, "s1")
+    assert len(service.list_exposures("ops-token")["exposures"]) == 2
+    service.scan("scanner-token", "d1",
+                 {"day": 1, "packages": [{"package": "libz", "version": "2.5.0"}]}, "s2")
+    rows = service.list_exposures("ops-token")["exposures"]
+    assert [row["advisory_id"] for row in rows] == ["A2"]
+    assert rows[0]["version"] == "2.5.0"
+    assert rows[0]["opened_day"] == 0
+    assert rows[0]["fix_by"] == 7
+
+
+def test_exposure_overdue_and_exploited_fields(make_svc):
+    service = make_svc(deployments=[{"deployment_id": "d1", "team_id": "t1",
+                                     "criticality": 1, "windows": [0]}])
+    service.release("feed-token", {"package": "libz", "version": "1.0.0", "day": 0}, "r")
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A1", "package": "libz",
+                             "ranges": [{"introduced": None, "fixed": None}],
+                             "severity": 95, "likelihood": 0, "day": 0}, "a")
+    service.scan("scanner-token", "d1",
+                 {"day": 0, "packages": [{"package": "libz", "version": "1.0.0"}]}, "s")
+    service.flag_exploited("feed-token", "A1", {"day": 1}, "e")
+    row = service.list_exposures("ops-token")["exposures"][0]
+    assert row["exploited"] is True and row["overdue"] is False
+    service.release("feed-token", {"package": "other", "version": "1.0.0", "day": 7}, "r7")
+    assert service.list_exposures("ops-token")["exposures"][0]["overdue"] is False
+    service.release("feed-token", {"package": "other", "version": "2.0.0", "day": 8}, "r8")
+    assert service.list_exposures("ops-token")["exposures"][0]["overdue"] is True
+
+
+def test_plan_raises_highest_day_and_blocks_earlier_days(svc):
+    assert svc.create_plan("ops-token", {"day": 5, "slots": 0}, "p1")[0] == 201
+    expect(svc.release, "feed-token", {"package": "libz", "version": "1.0.0",
+                                      "day": 4}, "r", status=409, code="stale_time")
+    expect(svc.create_plan, "ops-token", {"day": 5, "slots": 0}, "p2",
+           status=409, code="already_planned")
+    assert svc.create_plan("ops-token", {"day": 6, "slots": 0}, "p3")[0] == 201
+
+
+def test_plan_slots_takes_only_top_ranked(make_svc):
+    service = make_svc(deployments=[
+        {"deployment_id": "d1", "team_id": "t1", "criticality": 1, "windows": [0]},
+        {"deployment_id": "d2", "team_id": "t1", "criticality": 5, "windows": [0]}])
+    service.release("feed-token", {"package": "libz", "version": "1.0.0", "day": 0}, "r1")
+    service.release("feed-token", {"package": "libz", "version": "2.0.0", "day": 0}, "r2")
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A1", "package": "libz",
+                             "ranges": [{"introduced": "1.0.0", "fixed": "2.0.0"}],
+                             "severity": 50, "likelihood": 0, "day": 0}, "a")
+    for deployment_id in ("d1", "d2"):
+        service.scan("scanner-token", deployment_id,
+                     {"day": 0, "packages": [{"package": "libz", "version": "1.0.0"}]},
+                     "s" + deployment_id)
+    upgrades = service.create_plan("ops-token", {"day": 0, "slots": 1}, "p")[1][
+        "plan"]["upgrades"]
+    assert upgrades == [{"deployment_id": "d2", "package": "libz", "version": "2.0.0"}]
+
+
+def test_plan_weight_uses_exploited_multiplier(make_svc):
+    service = make_svc(deployments=[{"deployment_id": "d1", "team_id": "t1",
+                                     "criticality": 5, "windows": [0, 1, 2, 3, 4, 5, 6]}])
+    for version in ("1.0.0", "2.0.0", "3.0.0"):
+        service.release("feed-token", {"package": "libz", "version": version,
+                                       "day": 0}, "r" + version)
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A1", "package": "libz",
+                             "ranges": [{"introduced": "1.0.0", "fixed": "2.0.0"}],
+                             "severity": 40, "likelihood": 0, "day": 0}, "a1")
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A2", "package": "libz",
+                             "ranges": [{"introduced": "1.0.0", "fixed": "3.0.0"}],
+                             "severity": 100, "likelihood": 0, "day": 0}, "a2")
+    service.scan("scanner-token", "d1",
+                 {"day": 0, "packages": [{"package": "libz", "version": "1.0.0"}]}, "s")
+    service.flag_exploited("feed-token", "A1", {"day": 1}, "e")
+    upgrades = service.create_plan("ops-token", {"day": 1, "slots": 1}, "p")[1][
+        "plan"]["upgrades"]
+    assert upgrades == [{"deployment_id": "d1", "package": "libz", "version": "2.0.0"}]
+
+
+def test_plan_weight_uses_overdue_multiplier(make_svc):
+    service = make_svc(deployments=[{"deployment_id": "d1", "team_id": "t1",
+                                     "criticality": 5, "windows": [0, 1, 2, 3, 4, 5, 6]}])
+    for version in ("1.0.0", "2.5.0", "3.0.0"):
+        service.release("feed-token", {"package": "libz", "version": version,
+                                       "day": 0}, "r" + version)
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A1", "package": "libz",
+                             "ranges": [{"introduced": "1.0.0", "fixed": "2.0.0"}],
+                             "severity": 90, "likelihood": 0, "day": 0}, "a1")
+    service.scan("scanner-token", "d1",
+                 {"day": 0, "packages": [{"package": "libz", "version": "1.0.0"}]}, "s")
+    service.create_advisory("feed-token",
+                            {"advisory_id": "A2", "package": "libz",
+                             "ranges": [{"introduced": "1.0.0", "fixed": "3.0.0"}],
+                             "severity": 100, "likelihood": 0, "day": 5}, "a2")
+    service.release("feed-token", {"package": "other", "version": "1.0.0", "day": 8}, "r8")
+    upgrades = service.create_plan("ops-token", {"day": 8, "slots": 1}, "p")[1][
+        "plan"]["upgrades"]
+    assert upgrades == [{"deployment_id": "d1", "package": "libz", "version": "2.5.0"}]
+
+
+def test_token_rotation_stale_check_changes_nothing(svc):
+    svc.release("feed-token", {"package": "libz", "version": "1.0.0", "day": 5}, "r")
+    expect(svc.rotate_token, "ops-token", {"team_id": "t1", "token": "team-new",
+                                          "day": 3}, "k",
+           status=409, code="stale_time")
+    assert svc.get_deployment("team-token", "d1")["deployment"]["deployment_id"] == "d1"
+    expect(svc.get_deployment, "team-new", "d1", status=401, code="unauthenticated")
+
+
+def test_stale_scan_changes_nothing(svc):
+    svc.release("feed-token", {"package": "libz", "version": "1.0.0", "day": 5}, "r1")
+    svc.release("feed-token", {"package": "libz", "version": "2.0.0", "day": 5}, "r2")
+    svc.scan("scanner-token", "d1",
+             {"day": 5, "packages": [{"package": "libz", "version": "1.0.0"}]}, "s1")
+    expect(svc.scan, "scanner-token", "d1",
+           {"day": 4, "packages": [{"package": "libz", "version": "2.0.0"}]}, "s2",
+           status=409, code="stale_time")
+    assert svc.get_deployment("ops-token", "d1")["deployment"]["packages"] == [
+        {"package": "libz", "version": "1.0.0"}]
+
+
+def test_invalid_query_values(svc):
+    expect(lambda: svc.list_exposures("ops-token", limit="abc"))
+    expect(lambda: svc.list_exposures("ops-token", limit=True))
+    expect(lambda: svc.list_exposures("ops-token", after="d1/"))
+
+
+def test_advisory_range_rejects_unknown_nested_field(svc):
+    expect(svc.create_advisory, "feed-token",
+           {"advisory_id": "A1", "package": "libz",
+            "ranges": [{"introduced": None, "fixed": None, "extra": 1}],
+            "severity": 1, "likelihood": 1, "day": 0}, "k")
