@@ -10,12 +10,13 @@
 
 ## Stage 2 (exposure)
 - Scope: `/home/yclu/workspace/projects/starfield-buildathon-2026/challenges/exposure/spec/stage-2.md` (+ stage-1). Only Stage 2 open.
-- Status: IN PROGRESS
+- Status: REVIEW PENDING (QE handoff next)
 - Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-2` (read-only reference).
-- Known defect to fix: v2 real-browser dashboard timeout (summary-day/dashboard-error not visible after dashboard-open). Evidence: /home/yclu/workspace/outputs/dark-factory/verification-v2-all/stage-2/report.json + stage-2.log.
-- SE commits: 2d14709c63486156f44709cd8e616604d841e55f (ecosystem versions, yank/freeze, slots, stage-1 import/idempotency fixes); af105f1353e624a7848f0e8dc5c10dcddb477f86 (strict ecosystem query param: present => only plain|wren|heron|crane, empty/other => 422). SE evidence: `pytest tests -q -p no:playwright` => 48 passed; official stage_2 sample minus dashboard vs uvicorn => 11 passed, 1 deselected.
-- PE: root-caused dashboard timeout (missing summary span ids causing JS null textContent error); implementation/evidence pending. Uncommitted PE files in tree.
-- Current revision: 6886405d0ad2e6b76080983054eaf5120338ccf6 (DM ledger); SE code at af105f1.
+- Known defect fixed: dashboard JS used getElementById for summary spans that had data-testid but no id -> null textContent TypeError; also hid error on success, refresh keeps filter, limit=50 requested, fetch failures surfaced. Evidence includes real Chromium browser smoke.
+- SE commits: 2d14709 (ecosystem versions, yank/freeze, slots, stage-1 import/idempotency fixes); af105f1 (strict ecosystem query param). SE evidence: 48 passed; stage_2 sample minus dashboard 11 passed.
+- PE commit: 5939a6ae7c21d1654a35a0f5b1000ae054ce4bf0 (dashboard fix, dashboard_smoke.py, test_http_contract.py, integration_smoke.py, Dockerfile/RUN.md/.dockerignore/requirements). PE evidence: dashboard_smoke PASS (223 assertions, real browser); integration_smoke PASS (39 checks incl SIGKILL restart/idempotency/export-import cross-process); stage_2 sample minus dashboard 11 passed.
+- DM smoke on HEAD a563154: `cd stage-2 && /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest tests -q -p no:playwright` => 56 passed, 1 warning.
+- Current revision: a563154cffdfceaebe16ddb7ede34bf73570c14c (HEAD)
 - Quality verdict: PENDING
 - Frozen: NO
 
