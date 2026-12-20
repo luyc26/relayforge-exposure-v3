@@ -179,8 +179,6 @@ class State:
     freezes: dict = field(default_factory=dict)       # deployment_id -> [(from, until)]
     requires: dict = field(default_factory=dict)      # package key -> {version text: [req]}
     as_of_floor: int = 0                             # earliest readable day after an import
-    snoozes: dict = field(default_factory=dict)       # (deployment, advisory) -> [(from, until)]
-    acknowledgements: dict = field(default_factory=dict)  # (deployment, advisory) -> {accepted, reason, day}
 
     def rebuild_token_map(self) -> None:
         """Recompute the token -> caller index from the current role/team tokens."""
@@ -211,24 +209,9 @@ class State:
             "releases": [dict(row) for row in self.release_log],
             "advisories": [self._advisory_document(self.advisories[key])
                            for key in sorted(self.advisories)],
-            "exposures": [
-                {**{name: value for name, value in row.items()
-                    if name not in ("via", "acknowledged")},
-                 "acknowledged": ((row["deployment_id"], row["advisory_id"])
-                                  in self.acknowledgements)}
-                for row in self.exposure_log],
+            "exposures": [{name: value for name, value in row.items() if name != "via"}
+                          for row in self.exposure_log],
             "plans": [self._plan_document(self.plans[day]) for day in sorted(self.plans)],
-            "snoozes": [
-                {"deployment_id": dep, "advisory_id": adv,
-                 "from": start, "until": until}
-                for dep, adv in sorted(self.snoozes)
-                for start, until in sorted(self.snoozes[(dep, adv)])
-            ],
-            "acknowledgements": [
-                {"deployment_id": dep, "advisory_id": adv,
-                 **self.acknowledgements[(dep, adv)]}
-                for dep, adv in sorted(self.acknowledgements)
-            ],
             "yanks": [[pkg, version] for pkg, version in sorted(self.yanks)],
             "freezes": [[dep, start, end]
                          for dep in sorted(self.freezes)
@@ -439,7 +422,7 @@ class State:
                                                     "closed_day"} <= set(entry) \
                     or not set(entry) <= {"deployment_id", "advisory_id", "package", "version",
                                           "opened_day", "fix_by", "closed_day",
-                                          "acknowledged", "ecosystem", "via"}:
+                                          "ecosystem", "via"}:
                 raise validation_failed("bad object in import document")
             advisory = state.advisories.get(_doc_id(entry["advisory_id"]))
             if advisory is None:
@@ -455,7 +438,6 @@ class State:
                 "fix_by": _doc_int(entry, "fix_by", 0),
                 "closed_day": (None if entry["closed_day"] is None
                                else _doc_int(entry, "closed_day", 0)),
-                "acknowledged": bool(entry.get("acknowledged", False)),
             }
             state.exposure_log.append(record)
             if record["closed_day"] is None:
@@ -498,35 +480,6 @@ class State:
                                 "slots": _doc_int(entry, "slots", 0, 1000),
                                 "upgrades": upgrades}
 
-        snoozes = doc.get("snoozes", [])
-        if not isinstance(snoozes, list):
-            raise validation_failed("bad snoozes")
-        for entry in snoozes:
-            if not isinstance(entry, dict):
-                raise validation_failed("bad snooze entry")
-            dep_id = _doc_id(entry.get("deployment_id", ""))
-            adv_id = _doc_id(entry.get("advisory_id", ""))
-            start = _doc_int(entry, "from", 0)
-            until = _doc_int(entry, "until", 0)
-            if until < start:
-                raise validation_failed("bad snooze until day")
-            state.snoozes.setdefault((dep_id, adv_id), []).append((start, until))
-
-        acknowledgements = doc.get("acknowledgements", [])
-        if not isinstance(acknowledgements, list):
-            raise validation_failed("bad acknowledgements")
-        for entry in acknowledgements:
-            if not isinstance(entry, dict):
-                raise validation_failed("bad acknowledgement entry")
-            dep_id = _doc_id(entry.get("deployment_id", ""))
-            adv_id = _doc_id(entry.get("advisory_id", ""))
-            reason = entry.get("reason", "")
-            accepted = bool(entry.get("accepted", False))
-            if not isinstance(reason, str) or not (1 <= len(reason) <= 200):
-                raise validation_failed("acknowledgement reason must be 1-200 chars")
-            state.acknowledgements[(dep_id, adv_id)] = {
-                "accepted": accepted, "reason": reason, "day": _doc_int(entry, "day", 0)}
-
         yanks_raw = doc.get("yanks", [])
         if not isinstance(yanks_raw, list):
             raise validation_failed("bad yanks")
@@ -553,11 +506,10 @@ class State:
             _doc_keys(entry, {"caller", "key", "path", "body", "status", "response"})
             caller = _doc_str(entry["caller"])
             key = _doc_str(entry["key"])
-            path = _doc_str(entry["path"])
             status = _doc_int(entry, "status", 100, 599)
             state.idempotency.setdefault(caller, {})[key] = {
-                "path": path,
-                "body": _normalise_idem_body(entry["body"], path),
+                "path": _doc_str(entry["path"]),
+                "body": _normalise_idem_body(entry["body"], _doc_str(entry["path"])),
                 "status": status,
                 "response": entry["response"],
             }
@@ -782,17 +734,6 @@ def apply_event(state: State, event: dict) -> None:
         state.freezes.setdefault(event["deployment_id"], []).append(
             (event["from"], event["until"]))
 
-    elif kind == "snooze":
-        pair = (event["deployment_id"], event["advisory_id"])
-        state.snoozes.setdefault(pair, []).append((event["from"], event["until"]))
-
-    elif kind == "acknowledge":
-        pair = (event["deployment_id"], event["advisory_id"])
-        state.acknowledgements[pair] = {
-            "accepted": event["accepted"], "reason": event.get("reason", ""),
-            "day": day,
-        }
-
     else:  # pragma: no cover - a corrupt journal is not a normal path
         raise ValueError(f"unknown event type: {kind!r}")
 
@@ -943,8 +884,6 @@ class Service:
             "package": entry["package"],
             "version": entry["version"],
             "via": list(entry.get("via", [])),
-            "acknowledged": ((entry["deployment_id"], entry["advisory_id"])
-                             in self.s.acknowledgements),
             "opened_day": entry["opened_day"],
             "fix_by": entry["fix_by"],
             "exploited": advisory["exploited_day"] is not None,
@@ -955,11 +894,8 @@ class Service:
         exploited = (advisory["exploited_day"] is not None
                      and advisory["exploited_day"] <= day)
         late = day > entry["fix_by"]
-        acknowledged = ((entry["deployment_id"], entry["advisory_id"])
-                        in self.s.acknowledgements)
         return (deployment["criticality"] * advisory["severity"]
-                * (10 if exploited else 1) * (5 if late else 1)
-                * (2 if acknowledged and exploited else 1))
+                * (10 if exploited else 1) * (5 if late else 1))
 
     # ---- reads of the past (stage 3) ------------------------------------------------
 
@@ -1006,8 +942,6 @@ class Service:
             packages, tops = cache[entry["deployment_id"]]
             key = package_key(entry["ecosystem"], entry["package"])
             advisory = self.s.advisories[entry["advisory_id"]]
-            acknowledgement = self.s.acknowledgements.get(
-                (entry["deployment_id"], entry["advisory_id"]))
             rows.append({
                 "deployment_id": entry["deployment_id"],
                 "advisory_id": entry["advisory_id"],
@@ -1015,8 +949,6 @@ class Service:
                 "package": entry["package"],
                 "version": packages.get(key, entry["version"]),
                 "via": tops.get(key, []),
-                "acknowledged": (acknowledgement is not None
-                                 and acknowledgement["day"] <= day),
                 "opened_day": entry["opened_day"],
                 "fix_by": entry["fix_by"],
                 "exploited": (advisory["exploited_day"] is not None
@@ -1035,8 +967,7 @@ class Service:
             advisory = self.s.advisories[row["advisory_id"]]
             risk += (criticality * advisory["severity"]
                      * (10 if row["exploited"] else 1)
-                     * (5 if day > row["fix_by"] else 1)
-                     * (2 if row["acknowledged"] and row["exploited"] else 1))
+                     * (5 if day > row["fix_by"] else 1))
         return {"day": day, "open_exposures": len(rows),
                 "overdue": sum(1 for row in rows if row["overdue"]),
                 "exploited_open": sum(1 for row in rows if row["exploited"]),
@@ -1441,100 +1372,6 @@ class Service:
             self._commit(event, self._idem_record(caller, key, path, data, 201, response))
             return 201, response
 
-    def _record_snooze(self, caller, key, path, data):
-        pair = (data["deployment_id"], data["advisory_id"])
-        if pair not in self.s.open_exposures:
-            self._refuse(caller, key, path, data, 409, "not_exposed")
-        response = {"snooze": {"deployment_id": data["deployment_id"],
-                               "advisory_id": data["advisory_id"],
-                               "until": data["until"], "day": data["day"]}}
-        event = {"type": "snooze", "deployment_id": data["deployment_id"],
-                 "advisory_id": data["advisory_id"], "from": data["day"],
-                 "until": data["until"], "day": data["day"]}
-        self._commit(event, self._idem_record(caller, key, path, data, 201, response))
-        return 201, response
-
-    def _record_acknowledgement(self, caller, key, path, data, accepted):
-        pair = (data["deployment_id"], data["advisory_id"])
-        if pair not in self.s.open_exposures:
-            self._refuse(caller, key, path, data, 409, "not_exposed")
-        if pair in self.s.acknowledgements:
-            self._refuse(caller, key, path, data, 409, "already_acknowledged")
-        response = {"acknowledgement": {"deployment_id": data["deployment_id"],
-                                        "advisory_id": data["advisory_id"],
-                                        "reason": data["reason"],
-                                        "accepted": accepted, "day": data["day"]}}
-        event = {"type": "acknowledge", "deployment_id": data["deployment_id"],
-                 "advisory_id": data["advisory_id"], "accepted": accepted,
-                 "reason": data["reason"], "day": data["day"]}
-        self._commit(event, self._idem_record(caller, key, path, data, 201, response))
-        return 201, response
-
-    def _accepted(self, advisory_id, day):
-        advisory = self.s.advisories[advisory_id]
-        return (advisory["exploited_day"] is not None
-                and advisory["exploited_day"] <= day)
-
-    def create_snooze(self, token, body, idempotency_key):
-        with self._lock:
-            caller = self._auth(token, {"team", "ops"})
-            data = v.snooze_body(body)
-            key = self._require_key(idempotency_key)
-            path = "/snoozes"
-            replay = self._idem_lookup(caller, key, path, data)
-            if replay is not None:
-                return replay
-            if data["day"] < self.s.highest_day:
-                self._refuse(caller, key, path, data, 409, "stale_time")
-            record = self.s.deployments.get(data["deployment_id"])
-            if record is None:
-                self._refuse(caller, key, path, data, 404, "not_found")
-            if caller.kind == "team" and record["team_id"] != caller.team_id:
-                self._refuse(caller, key, path, data, 404, "not_found")
-            return self._record_snooze(caller, key, path, data)
-
-    def create_acknowledgement(self, token, body, idempotency_key):
-        with self._lock:
-            caller = self._auth(token, {"team", "ops"})
-            data = v.acknowledge_body(body)
-            key = self._require_key(idempotency_key)
-            path = "/acknowledgements"
-            replay = self._idem_lookup(caller, key, path, data)
-            if replay is not None:
-                return replay
-            if data["day"] < self.s.highest_day:
-                self._refuse(caller, key, path, data, 409, "stale_time")
-            record = self.s.deployments.get(data["deployment_id"])
-            if record is None:
-                self._refuse(caller, key, path, data, 404, "not_found")
-            if caller.kind == "team" and record["team_id"] != caller.team_id:
-                self._refuse(caller, key, path, data, 404, "not_found")
-            return self._record_acknowledgement(caller, key, path, data,
-                                                self._accepted(data["advisory_id"],
-                                                               data["day"]))
-
-    def create_exception(self, token, body, idempotency_key):
-        with self._lock:
-            caller = self._auth(token, {"ops"})
-            data = v.exception_body(body)
-            key = self._require_key(idempotency_key)
-            path = "/exceptions"
-            replay = self._idem_lookup(caller, key, path, data)
-            if replay is not None:
-                return replay
-            if data["day"] < self.s.highest_day:
-                self._refuse(caller, key, path, data, 409, "stale_time")
-            if data["team_id"] not in self.s.teams:
-                self._refuse(caller, key, path, data, 404, "not_found")
-            record = self.s.deployments.get(data["deployment_id"])
-            if record is None or record["team_id"] != data["team_id"]:
-                self._refuse(caller, key, path, data, 404, "not_found")
-            if data["kind"] == "snooze":
-                return self._record_snooze(caller, key, path, data)
-            return self._record_acknowledgement(caller, key, path, data,
-                                                self._accepted(data["advisory_id"],
-                                                               data["day"]))
-
     # ---- plan helpers -------------------------------------------------------------
 
     def _closing_versions(self, advisory_id: str) -> list[tuple[tuple, str]]:
@@ -1574,11 +1411,6 @@ class Service:
     def _frozen(self, deployment_id: str, day: int) -> bool:
         return any(start <= day <= until
                    for start, until in self.s.freezes.get(deployment_id, ()))
-
-    def _snoozed(self, deployment_id: str, advisory_id: str, day: int) -> bool:
-        return any(start <= day <= until
-                   for start, until in self.s.snoozes.get(
-                       (deployment_id, advisory_id), ()))
 
     def _upgrade_slot_cost(self, upgrades: list[dict]) -> int:
         """How many of the stage-2 slot rules the given upgrades take."""
@@ -1758,8 +1590,6 @@ class Service:
                 continue
             if self._frozen(deployment_id, day):
                 continue
-            if self._snoozed(deployment_id, advisory_id, day):
-                continue
             if not self._closers(advisory_id, entry):
                 continue
             advisory = self.s.advisories[advisory_id]
@@ -1832,8 +1662,6 @@ class Service:
                 advisory = self.s.advisories[advisory_id]
                 key = package_key(advisory["ecosystem"], advisory["package"])
                 if (deployment_id, key) in done:
-                    continue
-                if self._snoozed(deployment_id, advisory_id, day):
                     continue
                 entry = self.s.open_exposures[(deployment_id, advisory_id)]
                 target_versions = closers(advisory_id, entry)
