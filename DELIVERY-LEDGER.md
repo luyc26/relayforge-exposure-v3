@@ -22,10 +22,10 @@
 - Baseline: copied from `/home/yclu/workspace/projects/relayforge-v2/stage-3` (read-only reference); pycache/data removed.
 - Correction: wrong-scope snooze/acknowledgement/exception/acknowledged features removed. Spec-only scope: requires/via/plan rule 3-4/as_of/stage-2 import+as_of floor.
 - SE commits: 8c9367b core, da379b3 remove wrong-scope extension, 0337f35 durability regressions, 405f53a test cleanup.
-- PE commits: 46bbb52 as_of wiring+dashboard preserved+packaging+smokes, 8875a2b remove wrong-scope routes, 0a5ef79 dashboard smoke wait fix.
-- Evidence (PE, on/around HEAD): `pytest tests -q -p no:playwright` => 57/59 passed (see commits), integration_smoke PASS 26 checks (SIGKILL restart/idempotency/export-import), dashboard_smoke PASS 223 assertions (real browser), official stage_1 8 passed, stage_2 11 passed 1 deselected, stage_3 6 passed.
-- DM smoke on HEAD 405f53a: `cd stage-3 && /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest tests -q -p no:playwright` => 59 passed, 1 warning.
-- Current revision: 405f53a6306ef05692c6e7e3d1382b0e82766188 (HEAD)
+- PE commits: 46bbb52 as_of wiring+dashboard preserved+packaging+smokes, 8875a2b remove wrong-scope routes, 0a5ef79 dashboard smoke wait fix, 83cc8ff RUN.md cleanup.
+- Evidence (PE, on/around HEAD): `pytest tests -q -p no:playwright` => 59 passed; integration_smoke PASS 26 checks (SIGKILL restart/idempotency/export-import); dashboard_smoke PASS 223 assertions (real browser); official stage_1 8 passed, stage_2 11 passed 1 deselected, stage_3 6 passed.
+- DM smoke on HEAD 83cc8ff: `cd stage-3 && /home/yclu/workspace/tmp/dark-factory-venv/bin/python -m pytest tests -q -p no:playwright` => 59 passed, 1 warning.
+- Current revision: 83cc8ffa70792e583ec89b3233db66a6882312cf (HEAD)
 - Quality verdict: PENDING
 - Frozen: NO
 
