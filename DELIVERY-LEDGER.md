@@ -33,3 +33,6 @@
 - Checks: pending
 - Quality verdict: PENDING
 - Frozen: NO
+
+## Stage 4 note
+- Handoff sent. Baseline copied from v2 ref to stage-4/ (uncommitted). Waiting for SE/PE commits+evidence.
