@@ -64,7 +64,7 @@ so no state is written into version control.
 
 `tests/integration_smoke.py` starts the real service process with `PORT` in its
 environment, exercises the Stage 3 HTTP surface (requires/via, as_of reads,
-dashboard and, when the core provides them, snoozes/acknowledgements), SIGKILLs it, restarts it on the same state directory, and imports an
+dashboard), SIGKILLs it, restarts it on the same state directory, and imports an
 export into a second process:
 
 ```sh
